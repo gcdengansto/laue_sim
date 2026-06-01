@@ -29,13 +29,14 @@ README.md                This file
 
 ---
 
-## Quick Start
-P
-1. Visit gcdengansto.github.com/laue_sim/
-2. Open `laue_V5e.html` in a modern browser (Chrome, Firefox, Edge, Safari).
-3. Select a crystal preset or enter lattice parameters and atoms manually.
-4. Set the beam wavelength range, detector geometry, and sample orientation.
-5. Click **▶ Simulate**.
+## Quick Start: 🚀 Installation and Usage
+
+No installation is needed.
+
+1. Click the following URL:[https://gcdengansto.github.io/laue_sim/]
+2. Select a crystal preset or enter lattice parameters and atoms manually.
+3. Set the beam wavelength range, detector geometry, and sample orientation.
+4. Click **▶ Simulate**.
 
 ---
 
