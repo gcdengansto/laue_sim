@@ -1,0 +1,2628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laue Pattern Simulator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --bg2: #111318;
+    --bg3: #181c24;
+    --border: #252a36;
+    --border2: #2e3545;
+    --accent: #4fc3f7;
+    --accent2: #81d4fa;
+    --accent3: #00e5ff;
+    --warn: #ffb74d;
+    --good: #69f0ae;
+    --bad: #ef5350;
+    --text: #e8eaf0;
+    --text2: #9ba3b8;
+    --text3: #5c6478;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+    --sidebar-w: 320px;
+    --viewer-h: 240px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    overflow: hidden;
+  }
+
+  /* ── Layout ─────────────────────────────────────────────── */
+  #app { display: flex; height: 100vh; width: 100vw; }
+
+  #sidebar {
+    width: var(--sidebar-w);
+    min-width: var(--sidebar-w);
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #sidebar-header {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+    flex-shrink: 0;
+  }
+  #sidebar-header h1 {
+    font-family: var(--sans);
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    color: var(--accent3);
+  }
+  #sidebar-header p {
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 2px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  #sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 0 8px;
+  }
+  #sidebar-scroll::-webkit-scrollbar { width: 4px; }
+  #sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+  #sidebar-scroll::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  #crystal-viewer-wrap {
+    flex-shrink: 0;
+    border-top: 1px solid var(--border);
+    background: var(--bg3);
+  }
+  #crystal-viewer-wrap h4 {
+    font-family: var(--sans);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 8px 12px 4px;
+  }
+  #crystal3d {
+    display: block;
+    width: 100%;
+    height: var(--viewer-h);
+  }
+
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Tabs ────────────────────────────────────────────────── */
+  #tabs {
+    display: flex;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    padding: 11px 22px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    background: none;
+    border: none;
+    color: var(--text3);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { color: var(--text2); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-panel { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+  .tab-panel.active { display: flex; }
+
+  /* ── Panel toolbar ───────────────────────────────────────── */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  /* ── Sidebar sections ────────────────────────────────────── */
+  .section {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+  }
+  .section-title {
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Form controls ───────────────────────────────────────── */
+  .row { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .row label { color: var(--text2); white-space: nowrap; font-size: 11px; min-width: 56px; }
+  .row label.wide { min-width: 90px; }
+
+  input[type="number"], input[type="text"], select {
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 4px 7px;
+    border-radius: 3px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="number"]:focus, input[type="text"]:focus, select:focus {
+    border-color: var(--accent);
+  }
+  select option { background: var(--bg2); }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  .val-display {
+    color: var(--accent2);
+    font-size: 11px;
+    min-width: 42px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .btn {
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding: 6px 14px;
+    border-radius: 3px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-primary:hover { background: var(--accent3); }
+  .btn-secondary {
+    background: var(--bg3);
+    color: var(--text2);
+    border: 1px solid var(--border2);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-warn {
+    background: var(--warn);
+    color: var(--bg);
+  }
+  .btn-sm { padding: 4px 10px; font-size: 10px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 5px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 5px; }
+
+  .sublabel { font-size: 10px; color: var(--text3); text-align: center; margin-top: -2px; margin-bottom: 4px; }
+
+  /* ── Canvas areas ────────────────────────────────────────── */
+  #sim-canvas-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #060809;
+    position: relative;
+  }
+  #sim-canvas {
+    image-rendering: pixelated;
+    cursor: crosshair;
+  }
+  #sim-tooltip {
+    position: absolute;
+    background: rgba(10,12,16,0.92);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 9px;
+    border-radius: 3px;
+    pointer-events: none;
+    display: none;
+    z-index: 20;
+    white-space: nowrap;
+  }
+  #sim-overlay-svg {
+    position: absolute;
+    /* top and left set dynamically by renderSimulation() */
+    pointer-events: all;
+  }
+  #sim-overlay-svg text {
+    pointer-events: none;
+  }
+
+  #exp-wrap {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+  }
+  #exp-canvas-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #060809;
+    cursor: crosshair;
+  }
+  #exp-canvas { position: absolute; top: 0; left: 0; }
+  #overlay-canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+  #exp-tooltip {
+    position: absolute;
+    background: rgba(10,12,16,0.92);
+    border: 1px solid var(--warn);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 9px;
+    border-radius: 3px;
+    pointer-events: none;
+    display: none;
+    z-index: 20;
+    white-space: nowrap;
+  }
+
+  #exp-sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--bg2);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 10px;
+  }
+  #exp-sidebar::-webkit-scrollbar { width: 4px; }
+  #exp-sidebar::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* ── Status bar ──────────────────────────────────────────── */
+  #statusbar {
+    padding: 4px 14px;
+    background: var(--bg3);
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--text3);
+    display: flex;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  #statusbar span { color: var(--accent2); }
+
+  /* ── Loading overlay ─────────────────────────────────────── */
+  #loading-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(6,8,9,0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    display: none;
+  }
+  .spinner {
+    width: 32px; height: 32px;
+    border: 3px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loading-text { color: var(--text2); font-size: 12px; }
+
+  /* ── Atom table ──────────────────────────────────────────── */
+  #atom-table { width: 100%; font-size: 11px; border-collapse: collapse; margin-top: 4px; }
+  #atom-table th {
+    color: var(--text3); font-weight: 400; text-align: left;
+    padding: 2px 4px; border-bottom: 1px solid var(--border);
+  }
+  #atom-table td { padding: 2px 2px; }
+  #atom-table input { padding: 2px 4px; font-size: 11px; }
+  #atom-table .del-btn {
+    background: none; border: none; color: var(--bad);
+    cursor: pointer; font-size: 14px; padding: 0 3px;
+  }
+
+  /* ── Radio group ─────────────────────────────────────────── */
+  .radio-group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .radio-group label {
+    display: flex; align-items: center; gap: 4px;
+    cursor: pointer; color: var(--text2); font-size: 11px; min-width: unset;
+  }
+  input[type="radio"] { accent-color: var(--accent); }
+  input[type="checkbox"] { accent-color: var(--accent); }
+
+  /* ── Colormap preview ────────────────────────────────────── */
+  .cmap-select { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+  .cmap-opt {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    cursor: pointer;
+  }
+  .cmap-opt input { display: none; }
+  .cmap-swatch {
+    width: 44px; height: 10px; border-radius: 2px;
+    border: 2px solid transparent;
+    transition: border-color 0.15s;
+  }
+  .cmap-opt input:checked + .cmap-swatch { border-color: var(--accent); }
+  .cmap-opt span { font-size: 9px; color: var(--text3); }
+
+  /* ── Info badge ──────────────────────────────────────────── */
+  .badge {
+    font-size: 9px; padding: 2px 6px; border-radius: 10px;
+    background: var(--bg3); border: 1px solid var(--border2);
+    color: var(--text3); white-space: nowrap;
+  }
+  .badge.good { border-color: var(--good); color: var(--good); }
+  .badge.warn { border-color: var(--warn); color: var(--warn); }
+
+  /* ── Divider ─────────────────────────────────────────────── */
+  .divider { height: 1px; background: var(--border); margin: 6px 0; }
+
+  #drop-zone {
+    border: 2px dashed var(--border2);
+    border-radius: 4px;
+    padding: 18px;
+    text-align: center;
+    color: var(--text3);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 6px;
+  }
+  #drop-zone:hover, #drop-zone.drag-over {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(79,195,247,0.04);
+  }
+  #drop-zone p { margin-top: 4px; font-size: 10px; color: var(--text3); }
+
+  .flip-btns { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- ══════════════════════════════════════════════════════════
+       SIDEBAR
+  ══════════════════════════════════════════════════════════ -->
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <h1>LAUE · SIM</h1>
+      <p>Single Crystal Diffraction · Backscattering &amp; Full-Cylinder</p>
+    </div>
+
+    <div id="sidebar-scroll">
+
+      <!-- Crystal preset -->
+      <div class="section">
+        <div class="section-title">Crystal</div>
+        <div class="row">
+          <label>Preset</label>
+          <select id="preset-select" onchange="applyPreset()">
+            <option value="">— custom —</option>
+            <option value="Si">Si (diamond cubic)</option>
+            <option value="Fe">Fe (BCC)</option>
+            <option value="NaCl">NaCl (rock salt)</option>
+            <option value="BaTiO3">BaTiO₃ (cubic perovskite)</option>
+          </select>
+        </div>
+        <div class="divider"></div>
+
+        <!-- Lattice parameters -->
+        <div class="grid-3">
+          <div><input type="number" id="lp_a" value="4.0" step="0.001" min="0.1" placeholder="a"><div class="sublabel">a (Å)</div></div>
+          <div><input type="number" id="lp_b" value="4.0" step="0.001" min="0.1" placeholder="b"><div class="sublabel">b (Å)</div></div>
+          <div><input type="number" id="lp_c" value="6.0" step="0.001" min="0.1" placeholder="c"><div class="sublabel">c (Å)</div></div>
+        </div>
+        <div class="grid-3">
+          <div><input type="number" id="lp_alpha" value="90" step="0.1" min="1" max="179" placeholder="α"><div class="sublabel">α (°)</div></div>
+          <div><input type="number" id="lp_beta"  value="90" step="0.1" min="1" max="179" placeholder="β"><div class="sublabel">β (°)</div></div>
+          <div><input type="number" id="lp_gamma" value="120" step="0.1" min="1" max="179" placeholder="γ"><div class="sublabel">γ (°)</div></div>
+        </div>
+
+        <!-- Atom table -->
+        <div class="section-title" style="margin-top:6px;">Atoms (fractional coords + Z)</div>
+        <table id="atom-table">
+          <thead><tr><th>x</th><th>y</th><th>z</th><th>Z</th><th></th></tr></thead>
+          <tbody id="atom-tbody"></tbody>
+        </table>
+        <button class="btn btn-secondary btn-sm" style="margin-top:5px;" onclick="addAtomRow(0,0,0,26)">+ Add Atom</button>
+        <button class="btn btn-secondary btn-sm" style="margin-top:5px;" onclick="loadFromCIF()">+ Load CIF</button>
+        <div class="divider"></div>
+        <div class="row">
+          <label class="wide">Mosaicity</label>
+          <input type="range" id="mosaicity" min="0" max="5" step="0.1" value="0.5" oninput="document.getElementById('mosaicity_v').textContent=this.value+'°'">
+          <span class="val-display" id="mosaicity_v">0.5°</span>
+        </div>
+      </div>
+
+      <!-- Rotation -->
+      <div class="section">
+        <div class="section-title">Orientation</div>
+        <div style="font-size:10px;color:var(--text3);margin-bottom:6px;">Order: R<sub>x</sub> → R<sub>y</sub> → R<sub>z</sub>&nbsp;&nbsp;(lab frame)</div>
+        <div class="row">
+          <label>Rx</label>
+          <input type="range" id="rx" min="-180" max="180" step="0.5" value="0" oninput="syncRot('rx')">
+          <input type="number" id="rx_n" value="0" min="-180" max="180" step="0.5" style="width:58px;" oninput="syncRotNum('rx')">
+        </div>
+        <div class="row">
+          <label>Ry</label>
+          <input type="range" id="ry" min="-180" max="180" step="0.5" value="90" oninput="syncRot('ry')">
+          <input type="number" id="ry_n" value="90" min="-180" max="180" step="0.5" style="width:58px;" oninput="syncRotNum('ry')">
+        </div>
+        <div class="row">
+          <label>Rz</label>
+          <input type="range" id="rz" min="-180" max="180" step="0.5" value="0" oninput="syncRot('rz')">
+          <input type="number" id="rz_n" value="0" min="-180" max="180" step="0.5" style="width:58px;" oninput="syncRotNum('rz')">
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="resetRotation()" style="margin-top:4px;">Reset Rotation</button>
+      </div>
+
+      <!-- Instrument -->
+      <div class="section">
+        <div class="section-title">Instrument</div>
+        <!-- Source type selector -->
+        <div class="row">
+          <label class="wide">Source</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="radio" name="source_type" id="src_xrd" value="xrd" checked
+                  onchange="updateSourceType()"> XRD
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;margin-left:10px;">
+            <input type="radio" name="source_type" id="src_neutron" value="neutron"
+                  onchange="updateSourceType()"> Neutron
+          </label>
+        </div>
+        <div class="row">
+          <label class="wide">Distance</label>
+          <input type="number" id="distance" value="5" step="0.1" min="0.1">
+          <span style="color:var(--text3);font-size:10px;white-space:nowrap;">cm</span>
+        </div>
+        <div class="row">
+          <label class="wide">λ min</label>
+          <input type="number" id="wl_min" value="0.5" step="0.05" min="0.01">
+          <span style="color:var(--text3);font-size:10px;white-space:nowrap;">Å</span>
+        </div>
+        <div class="row">
+          <label class="wide">λ max</label>
+          <input type="number" id="wl_max" value="3.0" step="0.05" min="0.05">
+          <span style="color:var(--text3);font-size:10px;white-space:nowrap;">Å</span>
+        </div>
+        <div class="row">
+          <label class="wide">hkl max</label>
+          <input type="number" id="hkl_max" value="10" min="1" max="16" step="1">
+        </div>
+        <div class="divider"></div>
+        <div class="row">
+          <label class="wide">Detector</label>
+          <div class="radio-group">
+            <label><input type="radio" name="det_type" value="flat" checked onchange="updateDetectorUI()"> Flat</label>
+            <label><input type="radio" name="det_type" value="cylinder" onchange="updateDetectorUI()"> Cylinder</label>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:4px;">
+          <div><input type="number" id="det_w" value="26" step="0.5" min="0.1"><div class="sublabel" id="det_w_label">W (cm)</div></div>
+          <div><input type="number" id="det_h" value="20" step="0.5" min="0.1"><div class="sublabel">H (cm)</div></div>
+        </div>
+      </div>
+
+    </div><!-- end sidebar-scroll -->
+
+    <!-- 3D Crystal Viewer -->
+    <div id="crystal-viewer-wrap">
+      <h4>Crystal Orientation (beam's-eye view)</h4>
+      <canvas id="crystal3d"></canvas>
+    </div>
+  </div><!-- end sidebar -->
+
+  <!-- ══════════════════════════════════════════════════════════
+       MAIN
+  ══════════════════════════════════════════════════════════ -->
+  <div id="main">
+    <div id="tabs">
+      <button class="tab-btn active" onclick="switchTab('sim')">⬡ Simulation</button>
+      <button class="tab-btn" onclick="switchTab('exp')">⬢ Orientation Matching</button>
+    </div>
+
+    <!-- ── TAB 1: Simulation ──────────────────────────────── -->
+    <div class="tab-panel active" id="tab-sim">
+      <div class="toolbar">
+        <button class="btn btn-primary" onclick="runSimulation()">▶ Simulate</button>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span style="color:var(--text3);font-size:10px;">Resolution</span>
+          <select id="sim_res" style="width:70px;">
+            <option value="400">400</option>
+            <option value="800" selected>800</option>
+            <option value="1600">1600</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span style="color:var(--text3);font-size:10px;">Scale</span>
+          <select id="sim_scale" style="width:70px;">
+            <option value="log" selected>log</option>
+            <option value="linear">linear</option>
+            <option value="sqrt">sqrt</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span style="color:var(--text3);font-size:10px;">Colormap</span>
+          <select id="sim_cmap" onchange="recolorSimulation()">
+            <option value="viridis" selected>viridis</option>
+            <option value="hot">hot</option>
+            <option value="gray">gray</option>
+            <option value="plasma">plasma</option>
+          </select>
+        </div>
+        <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text2);cursor:pointer;">
+          <input type="checkbox" id="show_labels" checked onchange="redrawSimOverlay()"> HKL labels
+        </label>
+        <button class="btn btn-secondary" onclick="exportSimulation()">↓ Export TIFF</button>
+        <div id="sim-status" class="badge" style="margin-left:auto;">ready</div>
+      </div>
+
+      <div id="sim-canvas-wrap">
+        <div id="loading-overlay">
+          <div class="spinner"></div>
+          <div id="loading-text">Computing reflections…</div>
+        </div>
+        <canvas id="sim-canvas"></canvas>
+        <svg id="sim-overlay-svg"></svg>
+        <div id="sim-tooltip"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB 2: Orientation Matching ───────────────────── -->
+    <div class="tab-panel" id="tab-exp">
+      <div class="toolbar">
+        <button class="btn btn-primary" onclick="runOverlay()">▶ Calculate Overlay</button>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span style="color:var(--text3);font-size:10px;">Circle r</span>
+          <input type="range" id="circle_r" min="1" max="20" value="5" oninput="document.getElementById('circle_r_v').textContent=this.value; redrawOverlay();" style="width:70px;">
+          <span class="val-display" id="circle_r_v">5</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span style="color:var(--text3);font-size:10px;">Colour</span>
+          <select id="overlay_color" onchange="redrawOverlay()">
+            <option value="#ef5350">Red</option>
+            <option value="#69f0ae">Green</option>
+            <option value="#4fc3f7">Cyan</option>
+            <option value="#ffb74d">Orange</option>
+            <option value="#ffffff">White</option>
+          </select>
+        </div>
+        <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text2);cursor:pointer;">
+          <input type="checkbox" id="exp_show_labels" checked onchange="redrawOverlay()"> Labels
+        </label>
+        <div id="exp-status" class="badge" style="margin-left:auto;">no image</div>
+      </div>
+
+      <div id="exp-wrap">
+        <div id="exp-canvas-container"
+             onmousedown="expMouseDown(event)"
+             onmousemove="expMouseMove(event)"
+             onmouseup="expMouseUp(event)"
+             onwheel="expWheel(event)">
+          <canvas id="exp-canvas"></canvas>
+          <canvas id="overlay-canvas"></canvas>
+          <div id="exp-tooltip"></div>
+          <!-- placeholder -->
+          <div id="exp-placeholder" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text3);gap:10px;pointer-events:none;">
+            <div style="font-size:48px;opacity:0.15;">⬡</div>
+            <div style="font-size:12px;">Load an experimental Laue image to begin</div>
+            <div style="font-size:10px;opacity:0.6;">PNG · JPG · TIFF (8-bit &amp; 16-bit)</div>
+          </div>
+        </div>
+
+        <div id="exp-sidebar">
+          <div class="section-title" style="font-size:9px;margin-bottom:8px;">Image</div>
+
+          <div id="drop-zone" onclick="document.getElementById('file-input').click()"
+               ondragover="event.preventDefault();this.classList.add('drag-over')"
+               ondragleave="this.classList.remove('drag-over')"
+               ondrop="handleDrop(event)">
+            Click or drop image
+            <p>PNG · JPG · TIFF (I;8 / I;16)</p>
+          </div>
+          <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.tif,.tiff" style="display:none;" onchange="loadImageFile(this.files[0])">
+
+          <div class="divider" style="margin:8px 0;"></div>
+
+          <div class="section-title" style="font-size:9px;margin-bottom:6px;">Image Flip</div>
+          <div class="flip-btns">
+            <button class="btn btn-secondary btn-sm" onclick="flipImage('h')">↔ Horizontal</button>
+            <button class="btn btn-secondary btn-sm" onclick="flipImage('v')">↕ Vertical</button>
+          </div>
+
+          <div class="divider" style="margin:8px 0;"></div>
+
+
+          <div class="divider" style="margin:8px 0;"></div>
+
+          <div class="section-title" style="font-size:9px;margin-bottom:6px;">Beam Centre</div>
+          <div style="font-size:10px;color:var(--text3);margin-bottom:5px;">Click on image to set, or enter pixels:</div>
+          <div class="grid-2">
+            <div><input type="number" id="bc_x" value="" placeholder="px X" oninput="redrawOverlay()"><div class="sublabel">X px</div></div>
+            <div><input type="number" id="bc_y" value="" placeholder="px Y" oninput="redrawOverlay()"><div class="sublabel">Y px</div></div>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="startBeamCentrePick()" id="bc-pick-btn" style="margin-top:4px;width:100%;">🎯 Click to Pick</button>
+          <button class="btn btn-secondary btn-sm" onclick="resetBeamCentre()" id="bc-reset-btn" style="margin-top:4px;width:100%;">🎯 Reset to Centre</button>
+
+          <div class="divider" style="margin:8px 0;"></div>
+          <div id="tiff-meta" style="font-size:10px;color:var(--text3);display:none;">
+            <div class="section-title" style="font-size:9px;margin-bottom:4px;">TIFF Metadata</div>
+            <div id="tiff-meta-content"></div>
+          </div>
+
+          <div class="divider" style="margin:8px 0;"></div>
+          <div style="font-size:10px;color:var(--text3);">
+            <b style="color:var(--text2);">Tip:</b> Scroll to zoom · Drag to pan<br>
+            After clicking "Calculate Overlay", hover over spots for (hkl) info.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end main -->
+</div><!-- end app -->
+
+<div id="statusbar">
+  Spots computed: <span id="stat-spots">—</span>
+  &nbsp;|&nbsp; Orientation: Rx=<span id="stat-rx">0</span>° Ry=<span id="stat-ry">90</span>° Rz=<span id="stat-rz">0</span>°
+  &nbsp;|&nbsp; λ: <span id="stat-wl">0.5–3.0</span> Å
+  &nbsp;|&nbsp; <span id="stat-msg">Ready</span>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     SCRIPTS
+═══════════════════════════════════════════════════════════════ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+
+
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 0: CRYSTAL Class for CIF loading
+// ═══════════════════════════════════════════════════════════════
+
+class crystal {
+  constructor() {
+    this.formula = null;
+
+    this.cell = {
+      a: null,
+      b: null,
+      c: null,
+      alpha: null,
+      beta: null,
+      gamma: null,
+      volume: null,
+      Z: null
+    };
+
+    this.spacegroup = {
+      name: null,
+      number: null
+    };
+
+    this.atoms = []; // [{label, type, x, y, z, occupancy}]
+  }
+
+  // ---------- PUBLIC API ----------
+  loadFromString(text) {
+    text = this._preprocess(text);
+
+    const lines = this._tokenizeLines(text);
+
+    this._parseKeyValue(lines);
+    this._parseLoops(lines);
+  }
+
+  // ---------- PREPROCESS ----------
+  _preprocess(text) {
+    // Normalize unicode (important for CIF 1.1 + unicode cases)
+    return text.normalize('NFC');
+  }
+
+  // ✅ Fix _tokenizeLines to remove semicolon text blocks and comment lines
+  _tokenizeLines(text) {
+    const out = [];
+    let inSemiBlock = false;
+    for (const raw of text.split(/\r?\n/)) {
+      const l = raw.trim();
+      if (l.startsWith(';')) {
+        inSemiBlock = !inSemiBlock;   // toggle on opening and closing ';'
+        continue;                      // discard the ';' delimiter line itself
+      }
+      if (inSemiBlock) continue;       // discard content inside ;...;
+      if (l.startsWith('#')) continue; // discard comment lines
+      if (l.length === 0) continue;    // discard blank lines
+      out.push(l);
+    }
+    return out;
+  }
+
+  // ---------- BASIC PARSING ----------
+  _parseKeyValue(lines) {
+    for (let line of lines) {
+      if (!line.startsWith('_')) continue;
+
+      const [key, ...rest] = line.split(/\s+/);
+      let value = rest.join(' ');
+
+      value = this._cleanValue(value);
+
+      switch (key) {
+        case '_chemical_formula_structural':
+          this.formula = this._stripQuotes(value);
+          break;
+
+        case '_cell_length_a':
+          this.cell.a = this._parseNumber(value);
+          break;
+        case '_cell_length_b':
+          this.cell.b = this._parseNumber(value);
+          break;
+        case '_cell_length_c':
+          this.cell.c = this._parseNumber(value);
+          break;
+
+        case '_cell_angle_alpha':
+          this.cell.alpha = this._parseNumber(value);
+          break;
+        case '_cell_angle_beta':
+          this.cell.beta = this._parseNumber(value);
+          break;
+        case '_cell_angle_gamma':
+          this.cell.gamma = this._parseNumber(value);
+          break;
+
+        case '_cell_volume':
+          this.cell.volume = this._parseNumber(value);
+          break;
+
+        case '_cell_formula_units_Z':
+          this.cell.Z = this._parseNumber(value);
+          break;
+
+        case '_space_group_name_H-M_alt':
+          this.spacegroup.name = this._stripQuotes(value);
+          break;
+
+        case '_space_group_IT_number':
+          this.spacegroup.number = this._parseNumber(value);
+          break;
+      }
+    }
+  }
+
+  // ---------- LOOP PARSING ----------
+  _parseLoops(lines) {
+    let i = 0;
+
+    while (i < lines.length) {
+      if (lines[i].toLowerCase() !== 'loop_') {
+        i++;
+        continue;
+      }
+
+      i++;
+
+      // Collect headers
+      const headers = [];
+      while (i < lines.length && lines[i].startsWith('_')) {
+        headers.push(lines[i]);
+        i++;
+      }
+
+      // Collect data rows
+      const rows = [];
+      while (i < lines.length && !lines[i].startsWith('loop_') && !lines[i].startsWith('_')) {
+        rows.push(lines[i]);
+        i++;
+      }
+
+      // Process atom loop
+      // ✅ FIX — only trigger when the loop actually contains fractional coordinates
+      const hasFractCoords = ['_atom_site_fract_x', '_atom_site_fract_y', '_atom_site_fract_z']
+        .every(k => headers.includes(k));
+
+      if (hasFractCoords) {
+        this._parseAtomLoop(headers, rows);
+      }
+    }
+  }
+
+  // ✅ Fix _parseAtomLoop to skip rows with missing essential fields
+  _parseAtomLoop(headers, rows) {
+    const index = {};
+    headers.forEach((h, i) => index[h] = i);
+
+    for (let row of rows) {
+      if (!row || row.startsWith('#')) continue;   // ← skip comment lines in data
+
+      const tokens = this._splitRow(row, headers.length);
+      if (tokens.length < headers.length) continue;
+
+      const atom = {
+        label:     tokens[index['_atom_site_label']]       || null,
+        type:      tokens[index['_atom_site_type_symbol']] || null,
+        x:         this._parseNumber(tokens[index['_atom_site_fract_x']]),
+        y:         this._parseNumber(tokens[index['_atom_site_fract_y']]),
+        z:         this._parseNumber(tokens[index['_atom_site_fract_z']]),
+        occupancy: this._parseNumber(tokens[index['_atom_site_occupancy']])
+      };
+
+      // Fallback: infer type from label
+      if (!atom.type && atom.label) {
+        atom.type = atom.label.replace(/[0-9]/g, '');
+      }
+
+      // ← ADD THIS: skip atoms with missing essential fields
+      if (atom.x === null || atom.y === null || atom.z === null || !atom.type) continue;
+
+      this.atoms.push(atom);
+    }
+  }
+
+  // ---------- UTILITIES ----------
+  _cleanValue(val) {
+    return val.trim();
+  }
+
+  _stripQuotes(val) {
+    return val.replace(/^['"]|['"]$/g, '');
+  }
+
+  // ✅ Fix _parseNumber to recognise CIF null markers
+  _parseNumber(val) {
+    if (!val) return null;
+    if (val === '.' || val === '?') return null;   // ← ADD THIS
+    val = val.replace(/\(.*?\)/, '');
+    const num = parseFloat(val);
+    return isNaN(num) ? null : num;
+  }
+
+  _splitRow(row, expectedCols) {
+    // Handles quoted values and normal whitespace
+    const regex = /'[^']*'|"[^"]*"|\S+/g;
+    const tokens = row.match(regex) || [];
+
+    return tokens.map(t => this._stripQuotes(t));
+  }
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 1: CRYSTAL PRESETS
+// ═══════════════════════════════════════════════════════════════
+// ── Neutron scattering lengths (loaded once at startup) ──────────
+let NEUTRON_B = {};   // populated from scattering_length.json
+let currentSource = 'xrd';
+
+fetch('scattering_lengths.json')
+  .then(r => r.json())
+  .then(data => { NEUTRON_B = data; })
+  .catch(() => console.warn('scattering_length.json not found – neutron mode unavailable'));
+console.log(NEUTRON_B["F"])
+function updateSourceType() {
+  currentSource = document.querySelector('input[name="source_type"]:checked').value;
+}
+
+
+
+
+
+const PRESETS = {
+  Si: {
+    a:5.431, b:5.431, c:5.431, alpha:90, beta:90, gamma:90,
+    atoms: [
+      [0,0,0,14],[0.5,0.5,0,14],[0.5,0,0.5,14],[0,0.5,0.5,14],
+      [0.25,0.25,0.25,14],[0.75,0.75,0.25,14],[0.75,0.25,0.75,14],[0.25,0.75,0.75,14]
+    ]
+  },
+  Fe: {
+    a:2.870, b:2.870, c:2.870, alpha:90, beta:90, gamma:90,
+    atoms: [[0,0,0,26],[0.5,0.5,0.5,26]]
+  },
+  NaCl: {
+    a:5.640, b:5.640, c:5.640, alpha:90, beta:90, gamma:90,
+    atoms: [
+      [0,0,0,11],[0.5,0.5,0,11],[0.5,0,0.5,11],[0,0.5,0.5,11],
+      [0.5,0,0,17],[0,0.5,0,17],[0,0,0.5,17],[0.5,0.5,0.5,17]
+    ]
+  },
+  BaTiO3: {
+    a:4.010, b:4.010, c:4.010, alpha:90, beta:90, gamma:90,
+    atoms: [
+      [0,0,0,56],[0.5,0.5,0.5,22],
+      [0.5,0.5,0,8],[0.5,0,0.5,8],[0,0.5,0.5,8]
+    ]
+  }
+};
+
+function applyPreset() {
+  const p = PRESETS[document.getElementById('preset-select').value];
+  if (!p) return;
+  ['a','b','c','alpha','beta','gamma'].forEach(k => {
+    document.getElementById('lp_'+k).value = p[k];
+  });
+  const tbody = document.getElementById('atom-tbody');
+  tbody.innerHTML = '';
+  p.atoms.forEach(a => addAtomRow(...a));
+  updateCrystal3D();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 2: ATOM TABLE
+// ═══════════════════════════════════════════════════════════════
+function addAtomRow(x=0, y=0, z=0, Z=26) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="number" step="0.01" value="${x}" style="width:46px;"></td>
+    <td><input type="number" step="0.01" value="${y}" style="width:46px;"></td>
+    <td><input type="number" step="0.01" value="${z}" style="width:46px;"></td>
+    <td><input type="number" step="1" min="1" max="118" value="${Z}" style="width:38px;"></td>
+    <td><button class="del-btn" onclick="this.closest('tr').remove()">×</button></td>
+  `;
+  document.getElementById('atom-tbody').appendChild(tr);
+}
+
+function getAtoms() {
+  const rows = document.querySelectorAll('#atom-tbody tr');
+  return Array.from(rows).map(tr => {
+    const inputs = tr.querySelectorAll('input');
+    return {
+      x: parseFloat(inputs[0].value)||0,
+      y: parseFloat(inputs[1].value)||0,
+      z: parseFloat(inputs[2].value)||0,
+      Z: parseInt(inputs[3].value)||1
+    };
+  });
+}
+
+function loadFromCIF() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.cif';
+  input.onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const text = await file.text();
+    const xtal = new crystal();
+    xtal.loadFromString(text);
+
+    // Populate lattice parameters
+    if (xtal.cell.a)     document.getElementById('lp_a').value     = xtal.cell.a;
+    if (xtal.cell.b)     document.getElementById('lp_b').value     = xtal.cell.b;
+    if (xtal.cell.c)     document.getElementById('lp_c').value     = xtal.cell.c;
+    if (xtal.cell.alpha) document.getElementById('lp_alpha').value = xtal.cell.alpha;
+    if (xtal.cell.beta)  document.getElementById('lp_beta').value  = xtal.cell.beta;
+    if (xtal.cell.gamma) document.getElementById('lp_gamma').value = xtal.cell.gamma;
+
+    // Clear existing atom rows and repopulate from CIF
+    document.getElementById('atom-tbody').innerHTML = '';
+
+    // Build element-symbol → atomic-number lookup
+    const EL_TO_Z = {
+      H:1,He:2,Li:3,Be:4,B:5,C:6,N:7,O:8,F:9,Ne:10,
+      Na:11,Mg:12,Al:13,Si:14,P:15,S:16,Cl:17,Ar:18,
+      K:19,Ca:20,Sc:21,Ti:22,V:23,Cr:24,Mn:25,Fe:26,
+      Co:27,Ni:28,Cu:29,Zn:30,Ga:31,Ge:32,As:33,Se:34,
+      Br:35,Kr:36,Rb:37,Sr:38,Y:39,Zr:40,Nb:41,Mo:42,
+      Tc:43,Ru:44,Rh:45,Pd:46,Ag:47,Cd:48,In:49,Sn:50,
+      Sb:51,Te:52,I:53,Xe:54,Cs:55,Ba:56,La:57,Ce:58,
+      Pr:59,Nd:60,Pm:61,Sm:62,Eu:63,Gd:64,Tb:65,Dy:66,
+      Ho:67,Er:68,Tm:69,Yb:70,Lu:71,Hf:72,Ta:73,W:74,
+      Re:75,Os:76,Ir:77,Pt:78,Au:79,Hg:80,Tl:81,Pb:82,
+      Bi:83,Po:84,At:85,Rn:86,Fr:87,Ra:88,Ac:89,Th:90,
+      Pa:91,U:92,Np:93,Pu:94
+    };
+
+    for (const atom of xtal.atoms) {
+      // Strip trailing numbers/charges from type symbol e.g. "Fe2+" → "Fe"
+      const sym = (atom.type || '').replace(/[^A-Za-z]/g, '');
+      const Z = EL_TO_Z[sym] || 1;
+      addAtomRow(
+        atom.x ?? 0,
+        atom.y ?? 0,
+        atom.z ?? 0,
+        Z
+      );
+    }
+
+    // Clear the preset selector since we loaded a custom structure
+    document.getElementById('preset-select').value = '';
+
+    updateCrystal3D();
+    console.log(`CIF loaded: ${xtal.atoms.length} atoms, SG ${xtal.spacegroup.name || '?'}`);
+  };
+  input.click();
+}
+
+
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 3: ROTATION SYNC
+// ═══════════════════════════════════════════════════════════════
+function syncRot(axis) {
+  const v = parseFloat(document.getElementById(axis).value);
+  document.getElementById(axis+'_n').value = v;
+  updateStatusBar();
+  updateCrystal3D();
+}
+function syncRotNum(axis) {
+  const v = parseFloat(document.getElementById(axis+'_n').value)||0;
+  document.getElementById(axis).value = v;
+  updateStatusBar();
+  updateCrystal3D();
+}
+function resetRotation() {
+  ['rx','ry','rz'].forEach(a => {
+    document.getElementById(a).value = a==='ry'?90:0;
+    document.getElementById(a+'_n').value = a==='ry'?90:0;
+  });
+  updateStatusBar(); updateCrystal3D();
+}
+function getRot() {
+  return {
+    rx: parseFloat(document.getElementById('rx').value)||0,
+    ry: parseFloat(document.getElementById('ry').value)||0,
+    rz: parseFloat(document.getElementById('rz').value)||0
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 4: ROTATION MATRICES
+// ═══════════════════════════════════════════════════════════════
+function rotX(deg) {
+  const t = deg*Math.PI/180;
+  return [
+  [1,           0,            0],
+  [0, Math.cos(t), -Math.sin(t)],
+  [0, Math.sin(t),  Math.cos(t)]
+  ];
+}
+
+function rotY(deg) {
+  const t = deg*Math.PI/180;
+  return [
+    [Math.cos(t),0,Math.sin(t)],
+    [0,1,0],
+    [-Math.sin(t),0,Math.cos(t)]
+    ];
+}
+
+function rotZ(deg) {
+  const t = deg*Math.PI/180;
+  return [
+    [Math.cos(t), -Math.sin(t),         0],
+    [Math.sin(t),  Math.cos(t),         0],
+    [0,                      0,         1]
+    ];
+}
+
+
+function matMul(A, B) {
+  const C = [[0,0,0],[0,0,0],[0,0,0]];
+  for (let i=0;i<3;i++) for (let j=0;j<3;j++) for (let k=0;k<3;k++) C[i][j]+=A[i][k]*B[k][j];
+  return C;
+}
+function matVec(M, v) {
+  return [
+    M[0][0]*v[0]+M[0][1]*v[1]+M[0][2]*v[2],
+    M[1][0]*v[0]+M[1][1]*v[1]+M[1][2]*v[2],
+    M[2][0]*v[0]+M[2][1]*v[1]+M[2][2]*v[2]
+  ];
+}
+function getOrientationMatrix(rx, ry, rz) {
+  // Rz @ Ry @ Rx  (applied: Rx first, then Ry, then Rz)
+  return matMul(rotZ(rz), matMul(rotY(ry), rotX(rx)));
+}
+function norm3(v) { return Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]); }
+function normalize3(v) { const n=norm3(v); return [v[0]/n,v[1]/n,v[2]/n]; }
+function dot3(a,b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+
+function cross3(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0]
+  ];
+}
+
+function add3(a, b) {
+    return [ a[0]+b[0], a[1]+b[1], a[2]+b[2] ];
+}
+
+function scale3(v, s) {
+    return [ v[0]*s, v[1]*s, v[2]*s ];
+}
+
+function gaussianRandom(mean = 0, sigma = 1) {
+    let u1 = Math.random();
+    let u2 = Math.random();
+
+    let z0 = Math.sqrt(-2.0 * Math.log(u1)) *
+             Math.cos(2.0 * Math.PI * u2);
+
+    return mean + sigma * z0;
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 5: RECIPROCAL LATTICE
+// ═══════════════════════════════════════════════════════════════
+function getLatticeParams() {
+  return {
+    a: parseFloat(document.getElementById('lp_a').value)||4,
+    b: parseFloat(document.getElementById('lp_b').value)||4,
+    c: parseFloat(document.getElementById('lp_c').value)||6,
+    alpha: parseFloat(document.getElementById('lp_alpha').value)||90,
+    beta:  parseFloat(document.getElementById('lp_beta').value)||90,
+    gamma: parseFloat(document.getElementById('lp_gamma').value)||120
+  };
+}
+
+function calcReciprocalVectors(lp) {
+  const ar=lp.alpha*Math.PI/180, br=lp.beta*Math.PI/180, gr=lp.gamma*Math.PI/180;
+  const ca=Math.cos(ar), cb=Math.cos(br), cg=Math.cos(gr);
+  const sa=Math.sin(ar), sb=Math.sin(br), sg=Math.sin(gr);
+  const V = lp.a*lp.b*lp.c*Math.sqrt(1-ca*ca-cb*cb-cg*cg+2*ca*cb*cg);
+
+  const astar = lp.b*lp.c*sa/V;
+  const bstar = lp.a*lp.c*sb/V;
+  const cstar = lp.a*lp.b*sg/V;
+
+  const alpha_star = Math.acos((cb*cg-ca)/(sb*sg));
+  const beta_star  = Math.acos((ca*cg-cb)/(sa*sg));
+  const gamma_star = Math.acos((ca*cb-cg)/(sa*sb));
+
+  const astarVec = [astar, 0, 0];
+  const bstarVec = [bstar*Math.cos(gamma_star), bstar*Math.sin(gamma_star), 0];
+  const cstarZ2 = 1 - Math.cos(beta_star)**2 - ((Math.cos(alpha_star)-Math.cos(beta_star)*Math.cos(gamma_star))/Math.sin(gamma_star))**2;
+  const cstarVec = [
+    cstar*Math.cos(beta_star),
+    cstar*(Math.cos(alpha_star)-Math.cos(beta_star)*Math.cos(gamma_star))/Math.sin(gamma_star),
+    cstar*Math.sqrt(Math.max(0,cstarZ2))
+  ];
+  return { astar:astarVec, bstar:bstarVec, cstar:cstarVec };
+}
+
+// ✅ REPLACE – picks scattering amplitude based on currentSource
+const EL_SYMBOL = [
+  '','H','He','Li','Be','B','C','N','O','F','Ne',
+  'Na','Mg','Al','Si','P','S','Cl','Ar','K','Ca',
+  'Sc','Ti','V','Cr','Mn','Fe','Co','Ni','Cu','Zn',
+  'Ga','Ge','As','Se','Br','Kr','Rb','Sr','Y','Zr',
+  'Nb','Mo','Tc','Ru','Rh','Pd','Ag','Cd','In','Sn',
+  'Sb','Te','I','Xe','Cs','Ba','La','Ce','Pr','Nd',
+  'Pm','Sm','Eu','Gd','Tb','Dy','Ho','Er','Tm','Yb',
+  'Lu','Hf','Ta','W','Re','Os','Ir','Pt','Au','Hg',
+  'Tl','Pb','Bi','Po','At','Rn','Fr','Ra','Ac','Th',
+  'Pa','U','Np','Pu'
+];
+
+function getScatteringAmplitude(atom) {
+  if (currentSource === 'xrd') {
+    return atom.Z;   // XRD: use atomic number as proxy for form factor
+  }
+  // Neutron: look up coherent scattering length b (fm)
+  const sym = EL_SYMBOL[atom.Z] || '';
+  const entry = NEUTRON_B[sym];
+  console.log(entry)
+  if (!entry) {
+    console.warn(`No neutron b for Z=${atom.Z} (${sym}), defaulting to 0`);
+    return 0;
+  }
+  return entry['Coh b'];   // real-valued b in fm (can be negative)
+}
+
+function calcStructureFactor(h, k, l, atoms) {
+  let re=0, im=0;
+  for (const a of atoms) {
+    const amp = getScatteringAmplitude(a);
+    const phase = 2*Math.PI*(h*a.x + k*a.y + l*a.z);
+    re += amp * Math.cos(phase);
+    im += amp * Math.sin(phase);
+  }
+  return re*re + im*im;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 6: MOSAICITY
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * Monte Carlo sampling of mosaic directions.
+ * Generates n samples following a Gaussian distribution.
+ * Each direction has equal weight because the distribution 
+ * of samples represents the probability density.
+ */
+
+
+
+function generateGaussianOrientations(Gr, sigma_deg, N) {
+
+    const center = normalize3(Gr);
+    const sigma = (sigma_deg * Math.PI / 180) / (2 * Math.sqrt(2 * Math.log(2)));
+    const orientations = [];
+
+    // Build perpendicular basis vectors
+    let ref;
+
+
+    if (Math.abs(center[2]) < 0.9) {
+        ref = [0, 0, 1];
+    } else {
+        ref = [1, 0, 0];
+    }
+
+    let e1 = normalize3(cross3(center, ref));
+    let e2 = normalize3(cross3(center, e1));
+
+    for (let i = 0; i < N; i++) {
+
+        // Gaussian offsets in tangent plane
+        const dx = gaussianRandom(0, sigma);
+        const dy = gaussianRandom(0, sigma);
+
+        // Small-angle approximation
+        let v = add3(
+            center,
+            add3(
+                scale3(e1, dx),
+                scale3(e2, dy)
+            )
+        );
+
+
+        v = normalize3(v);
+        orientations.push(v);
+    }
+
+    return orientations;
+}
+
+
+
+function linspace(a, b, n) {
+  const arr=[];
+  for (let i=0;i<n;i++) arr.push(a+(b-a)*i/(n-1));
+  return arr;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 7: DETECTOR PROJECTION
+// ═══════════════════════════════════════════════════════════════
+function getDetectorType() {
+  return document.querySelector('input[name="det_type"]:checked').value;
+}
+
+function getDetectorParams() {
+  const type = getDetectorType();
+  const dist = parseFloat(document.getElementById('distance').value) || 5;
+  const h = parseFloat(document.getElementById('det_h').value) || 20;
+  let w = parseFloat(document.getElementById('det_w').value) || 20;
+  
+  if (type === 'cylinder') w = 2 * Math.PI * dist;
+  
+  return { type, distance: dist, W: w, H: h };
+}
+
+
+
+function projectFlat(kout, det) {
+  // Backscattering: kout[0] must be negative (going back toward −x)
+  if (kout[0] >= 0) return null;
+  const t = -det.distance / kout[0];  // kout[0]<0, det at x=-distance
+  const y = t * kout[1];
+  const z = t * kout[2];
+  if (Math.abs(y) > det.W/2 || Math.abs(z) > det.H/2) return null;
+  return {y, z};
+}
+
+
+function projectCylinder(kout, det) {
+  const R = det.distance; // Distance input acts as the radius
+  const kx = kout[0], ky = kout[1], kz = kout[2];
+  
+  // 1. Intersection with cylinder axis along Z: x^2 + y^2 = R^2
+  const rPerp2 = kx * kx + ky * ky;
+  if (rPerp2 < 1e-12) return null; // Beam is parallel to cylinder axis
+
+  // Ray: P = t * kout. Intersection when (t*kx)^2 + (t*ky)^2 = R^2
+  const t = R / Math.sqrt(rPerp2);
+  const z_cm = kz * t;
+  
+  // 2. Height check (Cylinder height is along Z)
+  if (Math.abs(z_cm) > det.H / 2) return null;
+
+  // 3. Unrolling (Image coordinates)
+  // We use atan2(ky, -kx) so that the backscattering direction 
+  // (k_out = [-1, 0, 0]) maps to phi = 0 (center of the image).
+  const phi = Math.atan2(ky, -kx); 
+  const y_cm = R * phi; // Arc length along the wall
+  
+  return { y: y_cm, z: z_cm };
+}
+
+function projectBeam(kout, det) {
+  if (det.type === 'cylinder') return projectCylinder(kout, det);
+  return projectFlat(kout, det);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 8: CORE SIMULATION ENGINE
+// ═══════════════════════════════════════════════════════════════
+let simSpots = []; // {h,k,l, y_cm, z_cm, wavelength, intensity}
+let simPixels = null; // Float32Array of pixel intensities
+let simRes = 400;
+
+
+function addSplatIntensity(pixMap, y, z, base_I, weight, beam_res, resW, resH, det) {
+    const py = Math.round((y + det.W / 2) / det.W * (resW - 1));
+    const pz = Math.round((z + det.H / 2) / det.H * (resH - 1));
+    const r   = Math.floor(beam_res);
+    const val = (base_I * weight) / Math.pow(2 * r + 1, 2);
+    for (let dy = -r; dy <= r; dy++) {
+        for (let dz = -r; dz <= r; dz++) {
+            const iy = py + dy;
+            const iz = pz + dz;
+            if (iy >= 0 && iy < resW && iz >= 0 && iz < resH) {
+                pixMap[iz * resW + iy] += val;
+            }
+        }
+    }
+}
+
+
+
+
+
+function computeReflections() {
+  const lp = getLatticeParams();
+  const rec = calcReciprocalVectors(lp);
+  const atoms = getAtoms();
+  const rot = getRot();
+  const M = getOrientationMatrix(rot.rx, rot.ry, rot.rz);
+  const det = getDetectorParams();
+  const wlMin = parseFloat(document.getElementById('wl_min').value)||0.5;
+  const wlMax = parseFloat(document.getElementById('wl_max').value)||3.0;
+  const hklMax = parseInt(document.getElementById('hkl_max').value)||4;
+  const mosaicity = parseFloat(document.getElementById('mosaicity').value)||0.5;
+  const sigma = (mosaicity * Math.PI / 180) / (2 * Math.sqrt(2 * Math.log(2)));
+  const res    = parseInt(document.getElementById('sim_res').value) || 400;
+  // longest side = res pixels, shorter side scaled by aspect ratio
+  const asp    = det.W / det.H;
+  const resW = asp >= 1 ? res : Math.round(res * asp);
+  const resH = asp >= 1 ? Math.round(res / asp) : res;
+  //const resW   = Math.round(res * asp);
+  //const resH   = res;
+  const n_crystals = 100; 
+  const pixMap = new Float32Array(resW * resH);
+
+  const kin = [1,0,0]; // beam along +x
+  const spots = [];
+
+  for (let h=-hklMax; h<=hklMax; h++) {
+    for (let k=-hklMax; k<=hklMax; k++) {
+      for (let l=-hklMax; l<=hklMax; l++) {
+        if (h===0 && k===0 && l===0) continue;
+
+        const F2 = calcStructureFactor(h, k, l, atoms);
+        if (F2 < 1e-6) continue;
+
+        // G vector in crystal frame
+        const G = [
+          h*rec.astar[0] + k*rec.bstar[0] + l*rec.cstar[0],
+          h*rec.astar[1] + k*rec.bstar[1] + l*rec.cstar[1],
+          h*rec.astar[2] + k*rec.bstar[2] + l*rec.cstar[2]
+        ];
+        const Gr = matVec(M, G);
+        const Glen = norm3(Gr);
+        if (Glen < 1e-9) continue;
+
+        // Wavelength from Bragg condition (Laue)
+        //const wavelength = 2*Math.sin(Math.atan2(Glen, 2)) / Glen; //wrong
+
+        // WITH THIS:
+        const kinDotG = kin[0] * Gr[0] + kin[1] * Gr[1] + kin[2] * Gr[2];
+        const wavelength = -2 * kinDotG / (Glen * Glen);
+
+        const baseIntensity = F2 / (wavelength*wavelength*wavelength*wavelength);
+        
+        // this is for the ideal Laue spots and its label
+        if (wavelength >= wlMin && wavelength <= wlMax) {
+          const k_out0 = [kin[0] + wavelength * Gr[0], kin[1] + wavelength * Gr[1], kin[2] + wavelength * Gr[2]];
+          const centerCoords = projectBeam(normalize3(k_out0), det);
+          if (centerCoords) {
+              spots.push({ h, k, l, y_cm: centerCoords.y, z_cm: centerCoords.z, wavelength, intensity: baseIntensity });
+          }
+        
+          const pixPerRad = (resW / det.W) * det.distance;
+          const splatR = Math.max(1, Math.round(sigma * pixPerRad));
+          const Gr_dirs = generateGaussianOrientations(Gr, mosaicity, n_crystals);
+          // ── DIAGNOSTIC ──────────────────────────────────────────────
+          let splatCount = 0, nanCount = 0, outOfRangeCount = 0, offDetCount = 0;
+
+          // this is for all the Laue pattern from all the orientation due to the mosaicity
+          for (const Gr_dir of Gr_dirs) {
+            Gr_each = scale3(Gr_dir, Glen)
+            Glen_each = norm3(Gr_each)
+            const kinDotG_each = kin[0] * Gr_each[0] + kin[1] * Gr_each[1] + kin[2] * Gr_each[2];
+            const wavelen_each = -2 * kinDotG_each / (Glen_each * Glen_each);
+            if (wavelen_each < wlMin || wavelen_each > wlMax) continue;
+            // 0. CALCULATE k_out for each sample orientation
+            const k_out_each = [kin[0] + wavelen_each * Gr_each[0], kin[1] + wavelen_each * Gr_each[1], kin[2] + wavelen_each * Gr_each[2]];
+            
+            // 1. PROJECT 
+            const k_out_norm = normalize3(k_out_each);
+            if (norm3(k_out_each) < 1e-9) continue;
+            const m_coords = projectBeam(k_out_norm, det);
+            const pixPerRad = (resW / det.W) * det.distance;  // pixels per radian at detector distance
+            const splatR = Math.max(1, Math.round(sigma * pixPerRad));
+            // 2. SUM THE MOSAIC CRYSTALS (This generates the visible pattern)
+            
+            if (m_coords) {
+
+              addSplatIntensity(pixMap, m_coords.y, m_coords.z, F2, 1.0/n_crystals, splatR, resW, resH, det);
+              splatCount++;
+
+            }
+
+
+
+            // ── DIAGNOSTIC: log once per hkl that reaches this point ──
+            if (h===1 && k===0 && l===0) {  // change to any hkl you know is active
+              console.log(`[mosaic (${h}${k}${l})] splats=${splatCount} NaN=${nanCount} outOfRange=${outOfRangeCount} offDet=${offDetCount}`);
+              console.log(`  Gr=[${Gr.map(v=>v.toFixed(4))}] Glen=${Glen.toFixed(4)} λ_ideal=${wavelength.toFixed(4)}`);
+              console.log(`  mosaicity=${mosaicity}° sigma_rad=${sigma.toFixed(5)} n_crystals=${n_crystals}`);
+              if (Gr_dirs.length > 0) console.log(`  Gr_dirs[0]=`, Gr_dirs[0]);
+            }
+          }
+        }
+
+      }
+    }
+  }
+
+  // DIAGNOSTIC - remove after testing
+  console.log('=== computeReflections ===');
+  console.log('hklMax:', hklMax, 'wlMin:', wlMin, 'wlMax:', wlMax);
+  console.log('det:', JSON.stringify(det));
+  console.log('rec vectors astar:', rec.astar, 'bstar:', rec.bstar, 'cstar:', rec.cstar);
+  console.log('orientation M:', JSON.stringify(M));
+  console.log('Total spots found:', spots.length);
+  console.log('pixMap nonzero pixels:', pixMap ? Array.from(pixMap).filter(v=>v>0).length : 'N/A');
+
+
+  return {spots, pixMap, resW, resH, det};
+}
+
+
+function computeSimpleReflections() {
+  const lp = getLatticeParams();
+  const rec = calcReciprocalVectors(lp);
+  const atoms = getAtoms();
+  const rot = getRot();
+  const M = getOrientationMatrix(rot.rx, rot.ry, rot.rz);
+  const det = getDetectorParams();  
+  const wlMin = parseFloat(document.getElementById('wl_min').value)||0.5;
+  const wlMax = parseFloat(document.getElementById('wl_max').value)||3.0;
+  const hklMax = parseInt(document.getElementById('hkl_max').value)||4;
+  const mosaicity = parseFloat(document.getElementById('mosaicity').value)||0.5;
+
+  const kin = [1,0,0]; // beam along +x
+  const spots = [];
+
+  for (let h=-hklMax; h<=hklMax; h++) {
+    for (let k=-hklMax; k<=hklMax; k++) {
+      for (let l=-hklMax; l<=hklMax; l++) {
+        if (h===0 && k===0 && l===0) continue;
+
+        const F2 = calcStructureFactor(h, k, l, atoms);
+        if (F2 < 1e-6) continue;
+
+        // G vector in crystal frame
+        const G = [
+          h*rec.astar[0] + k*rec.bstar[0] + l*rec.cstar[0],
+          h*rec.astar[1] + k*rec.bstar[1] + l*rec.cstar[1],
+          h*rec.astar[2] + k*rec.bstar[2] + l*rec.cstar[2]
+        ];
+        const Gr = matVec(M, G);
+        const Glen = norm3(Gr);
+        if (Glen < 1e-9) continue;
+
+        // Wavelength from Bragg condition (Laue)
+        const kinDotG = kin[0] * Gr[0] + kin[1] * Gr[1] + kin[2] * Gr[2];
+        const wavelength = -2 * kinDotG / (Glen * Glen);
+
+        // Validation: Only proceed if the wavelength is positive and within range
+        if (wavelength < wlMin || wavelength > wlMax) continue;
+
+        // Outgoing beam direction
+        // WITH THIS:
+        let kout = [
+          kin[0] + wavelength * Gr[0],
+          kin[1] + wavelength * Gr[1],
+          kin[2] + wavelength * Gr[2]
+        ];
+
+        const koutN = norm3(kout);
+        if (koutN < 1e-9) continue;
+        kout = normalize3(kout); // Ensure it's a unit vector for projection
+
+        const baseIntensity = F2 / (wavelength*wavelength*wavelength*wavelength);
+
+        // Central spot
+        const central = projectBeam(kout, det);
+        if (central) {
+          spots.push({h,k,l, y_cm:central.y, z_cm:central.z, wavelength, intensity:baseIntensity});
+        }
+      }
+    }
+  }
+
+  // DIAGNOSTIC - remove after testing
+  console.log('=== computeSimpleReflections ===');
+  console.log('hklMax:', hklMax, 'wlMin:', wlMin, 'wlMax:', wlMax);
+  console.log('det:', JSON.stringify(det));
+  console.log('rec vectors astar:', rec.astar, 'bstar:', rec.bstar, 'cstar:', rec.cstar);
+  console.log('orientation M:', JSON.stringify(M));
+  console.log('Total spots found:', spots.length);
+
+  return {spots, det};
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 9: COLORMAPS
+// ═══════════════════════════════════════════════════════════════
+const CMAPS = {
+  viridis: [[68,1,84],[72,40,120],[62,83,160],[49,123,194],[38,173,213],[104,205,163],[177,225,105],[253,231,37]],
+  hot:     [[0,0,0],[128,0,0],[255,0,0],[255,128,0],[255,255,0],[255,255,255]],
+  gray:    [[0,0,0],[255,255,255]],
+  plasma:  [[13,8,135],[84,2,163],[139,10,165],[185,50,137],[219,92,104],[244,136,73],[254,188,43],[240,249,33]]
+};
+
+function interpolateCmap(name, t) {
+  const c = CMAPS[name];
+  const s = t*(c.length-1);
+  const i = Math.min(Math.floor(s), c.length-2);
+  const f = s-i;
+  return [
+    Math.round(c[i][0]+(c[i+1][0]-c[i][0])*f),
+    Math.round(c[i][1]+(c[i+1][1]-c[i][1])*f),
+    Math.round(c[i][2]+(c[i+1][2]-c[i][2])*f)
+  ];
+}
+
+function applyColormap(pixMap, resW, resH, cmap, scale) {
+  // Always create ImageData from an offscreen canvas so we never depend on
+  // the live sim-canvas (whose dimensions may not match yet).
+  const offscreen = document.createElement('canvas');
+  offscreen.width = resW; offscreen.height = resH;
+  const ctx = offscreen.getContext('2d');
+  const imgData = ctx.createImageData(resW, resH);
+  const d = imgData.data;
+
+  let mn=Infinity, mx=-Infinity;
+  for (let i=0;i<pixMap.length;i++) {
+    if(pixMap[i]>0){ mn=Math.min(mn,pixMap[i]); mx=Math.max(mx,pixMap[i]); }
+  }
+
+  // If nothing was hit, return a black image (valid ImageData)
+  if (mx===-Infinity || mx===mn) {
+    for (let i=0;i<pixMap.length;i++) { d[i*4+3]=255; }
+    return imgData;
+  }
+
+  for (let i=0;i<pixMap.length;i++) {
+    let t = 0;
+    if (pixMap[i] > 0) {
+      const norm = (pixMap[i]-mn)/(mx-mn);
+      if (scale==='log') {
+        t = Math.log1p(norm) / Math.log1p(1);
+      } else if (scale==='sqrt') {
+        t = Math.sqrt(norm);
+      } else {
+        t = norm;
+      }
+    }
+    t = Math.max(0, Math.min(1, t));
+    const rgb = interpolateCmap(cmap, t);
+    d[i*4]=rgb[0]; d[i*4+1]=rgb[1]; d[i*4+2]=rgb[2]; d[i*4+3]=255;
+  }
+  return imgData;
+}
+
+
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 10: SIMULATION RENDERING
+// ═══════════════════════════════════════════════════════════════
+let lastSimResult = null;
+
+function runSimulation() {
+  const lo = document.getElementById('loading-overlay');
+  lo.style.display = 'flex';
+  document.getElementById('sim-status').textContent = 'computing…';
+  document.getElementById('sim-status').className = 'badge warn';
+
+  setTimeout(() => {
+    try {
+      const result = computeReflections();
+      lastSimResult = result;
+      simSpots = result.spots;
+      renderSimulation(result);
+      document.getElementById('sim-status').textContent = result.spots.length + ' spots';
+      document.getElementById('sim-status').className = 'badge good';
+      document.getElementById('stat-spots').textContent = result.spots.length;
+      document.getElementById('stat-msg').textContent = 'Simulation complete';
+    } catch(e) {
+      console.error(e);
+      document.getElementById('sim-status').textContent = 'error';
+      document.getElementById('sim-status').className = 'badge';
+    }
+    lo.style.display = 'none';
+  }, 30);
+}
+
+function renderSimulation(result) {
+  const {pixMap, resW, resH, det} = result;
+  const canvas = document.getElementById('sim-canvas');
+  const wrap = document.getElementById('sim-canvas-wrap');
+  const ww = wrap.clientWidth, wh = wrap.clientHeight;
+  const asp = resW / resH;   // use pixel dimensions, not physical cm
+  let cw = ww, ch = wh;
+  if (cw / ch > asp) cw = Math.round(ch * asp);
+  else               ch = Math.round(cw / asp);
+
+  // Set canvas intrinsic size BEFORE colourmap (so getContext works on correct dims)
+
+  canvas.width  = resW;
+  canvas.height = resH;
+  canvas.style.width  = Math.round(cw)+'px';
+  canvas.style.height = Math.round(ch)+'px';
+
+  // Position SVG overlay to match canvas exactly
+  const svg = document.getElementById('sim-overlay-svg');
+  svg.style.width  = Math.round(cw)+'px';
+  svg.style.height = Math.round(ch)+'px';
+  // Centre within wrap (same logic as canvas flex-centering)
+  const offX = Math.round((ww - cw) / 2);
+  const offY = Math.round((wh - ch) / 2);
+  svg.style.left = offX+'px';
+  svg.style.top  = offY+'px';
+
+  const cmap  = document.getElementById('sim_cmap').value;
+  const scale = document.getElementById('sim_scale').value;
+  const imgData = applyColormap(pixMap, resW, resH, cmap, scale);
+  canvas.getContext('2d').putImageData(imgData, 0, 0);
+
+  redrawSimOverlay();
+}
+
+function recolorSimulation() {
+  if (!lastSimResult) return;
+  renderSimulation(lastSimResult);
+}
+
+function redrawSimOverlay() {
+  if (!lastSimResult) return;
+  const {spots, det} = lastSimResult;
+  const canvas = document.getElementById('sim-canvas');
+  const svg = document.getElementById('sim-overlay-svg');
+  const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+  svg.setAttribute('width', cw); svg.setAttribute('height', ch);
+  svg.setAttribute('viewBox', `0 0 ${cw} ${ch}`);
+  svg.innerHTML = '';
+
+  const showLabels = document.getElementById('show_labels').checked;
+
+  // Principal spots to always label: (H00),(0K0),(00L) up to 3
+  const principals = new Set();
+  for (let i=1;i<=3;i++) {
+    principals.add(`${i},0,0`); principals.add(`-${i},0,0`);
+    principals.add(`0,${i},0`); principals.add(`0,-${i},0`);
+    principals.add(`0,0,${i}`); principals.add(`0,0,-${i}`);
+  }
+
+  for (const s of spots) {
+    console.log("s_y_cm:", s.y_cm)
+    console.log("cw:", cw)
+    console.log("ch:", ch)
+    console.log("det_W:", det.W)
+
+    const px = (s.y_cm + det.W/2) / det.W * cw;
+    const py = (det.H/2 - s.z_cm) / det.H * ch;
+    const key = `${s.h},${s.k},${s.l}`;
+    const isPrincipal = principals.has(key);
+    const color = isPrincipal ? '#69f0ae' : '#4fc3f7';
+    const r = isPrincipal ? 4 : 2.5;
+
+    // ── REPLACE with an invisible hit-area rect centred on the spot: ──
+    const hitSize = 20;  // px, tune to taste
+    const hit = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    hit.setAttribute('x', px - hitSize/2);
+    hit.setAttribute('y', py - hitSize/2);
+    hit.setAttribute('width',  hitSize);
+    hit.setAttribute('height', hitSize);
+    hit.setAttribute('fill', 'transparent');
+    hit.setAttribute('stroke', 'none');
+    hit.style.cursor = 'crosshair';
+    hit.dataset.h=s.h; hit.dataset.k=s.k; hit.dataset.l=s.l;
+    hit.dataset.wl=s.wavelength.toFixed(4); hit.dataset.int=s.intensity.toFixed(2);
+    hit.addEventListener('mouseenter', showSimTooltip);
+    hit.addEventListener('mouseleave', hideSimTooltip);
+    svg.appendChild(hit);
+
+
+    if (showLabels && isPrincipal) {
+      const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('x', px+6); t.setAttribute('y', py-4);
+      t.setAttribute('fill', '#69f0ae'); t.setAttribute('font-size','9');
+      t.setAttribute('font-family','JetBrains Mono,monospace');
+      t.textContent = `(${s.h}${s.k}${s.l})`;
+      svg.appendChild(t);
+    }
+  }
+}
+
+function showSimTooltip(e) {
+  const tt = document.getElementById('sim-tooltip');
+  const wrap = document.getElementById('sim-canvas-wrap');
+  const rect = wrap.getBoundingClientRect();
+  const el = e.target;
+  tt.innerHTML = `<b>(${el.dataset.h} ${el.dataset.k} ${el.dataset.l})</b><br>λ = ${el.dataset.wl} Å<br>I ∝ ${el.dataset.int}`;
+  tt.style.display = 'block';
+  tt.style.left = (e.clientX - rect.left + 12)+'px';
+  tt.style.top  = (e.clientY - rect.top - 10)+'px';
+}
+
+function hideSimTooltip() { document.getElementById('sim-tooltip').style.display='none'; }
+
+
+
+
+function exportSimulation() {
+  if (!lastSimResult) { alert("Run simulation first."); return; }
+  const { pixMap, resW, resH } = lastSimResult;
+
+  let maxVal = 0;
+  for (let i = 0; i < pixMap.length; i++) if (pixMap[i] > maxVal) maxVal = pixMap[i];
+  if (maxVal === 0) { alert("Simulation produced no intensity."); return; }
+
+  const data16 = new Uint16Array(pixMap.length);
+  for (let i = 0; i < pixMap.length; i++)
+    data16[i] = Math.round((pixMap[i] / maxVal) * 65535);
+
+  const blob = create16BitTiff(resW, resH, data16);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `laue_sim_16bit_${new Date().toISOString().slice(0,19).replace(/[:.]/g,'-')}.tif`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 11: EXPERIMENTAL IMAGE LOADING
+// ═══════════════════════════════════════════════════════════════
+let expImageData = null;  // {width, height, data: Uint8ClampedArray RGBA}
+let expFlipH = false, expFlipV = false;
+let expViewTransform = {scale:1, tx:0, ty:0};
+let expDragging = false, expDragStart = null;
+let pickingBeamCentre = false;
+let overlaySpots = [];
+
+
+function loadImageFile(file) {
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (ext==='tif'||ext==='tiff') {
+    loadTIFF(file);
+  } else {
+    loadGenericImage(file);
+  }
+}
+function handleDrop(e) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) loadImageFile(file);
+}
+
+function loadGenericImage(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, img.width, img.height);
+    expImageData = {width:img.width, height:img.height, data:data.data};
+    expFlipH=false; expFlipV=false;
+    initExpCanvas();
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
+}
+
+// Minimal TIFF parser for grayscale 8/16-bit
+function loadTIFF(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const buf = e.target.result;
+    try {
+      const parsed = parseTIFF(buf);
+      expImageData = parsed.image;
+      expFlipH=false; expFlipV=false;
+      if (parsed.meta) showTIFFMeta(parsed.meta);
+      initExpCanvas();
+    } catch(err) {
+      alert('Could not parse TIFF: '+err.message+'\nTry converting to PNG.');
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseTIFF(buf) {
+  const view = new DataView(buf);
+  const magic = view.getUint16(0, false);
+  const le = (magic === 0x4949); // little-endian if 'II'
+  const r = (offset, size) => {
+    if (size===1) return view.getUint8(offset);
+    if (size===2) return view.getUint16(offset, le);
+    if (size===4) return view.getUint32(offset, le);
+    return view.getUint32(offset, le);
+  };
+  const ifdOffset = r(4, 4);
+  const nEntries = r(ifdOffset, 2);
+  const tags = {};
+  for (let i=0;i<nEntries;i++) {
+    const base = ifdOffset+2+i*12;
+    const tag  = r(base, 2);
+    const type = r(base+2, 2);
+    const count= r(base+4, 4);
+    let val;
+    const typeSize = [0,1,1,2,4,8,1,1,2,4,8,4,8][type]||1;
+    const dataOff = (count*typeSize>4) ? r(base+8,4) : base+8;
+    if (type===3) val = r(dataOff, 2);
+    else if (type===4) val = r(dataOff, 4);
+    else if (type===1) val = r(dataOff, 1);
+    else val = r(dataOff, 4);
+    tags[tag] = {val, count, type, dataOff};
+  }
+  const width  = tags[256]?.val || 0;
+  const height = tags[257]?.val || 0;
+  const bps    = tags[258]?.val || 8;
+  const stripOffsets = tags[273]?.val || 0;
+  const stripByteCounts = tags[279]?.val || width*height*(bps/8);
+
+  // Read pixel data
+  const nPix = width*height;
+  const pixData = new Uint8ClampedArray(nPix*4);
+
+  if (bps===8) {
+    for (let i=0;i<nPix;i++) {
+      const v = view.getUint8(stripOffsets+i);
+      pixData[i*4]=v; pixData[i*4+1]=v; pixData[i*4+2]=v; pixData[i*4+3]=255;
+    }
+  } else if (bps===16) {
+    // Find min/max for normalisation
+    let mn=65535, mx=0;
+    for (let i=0;i<nPix;i++) {
+      const v = view.getUint16(stripOffsets+i*2, le);
+      if(v<mn) mn=v; if(v>mx) mx=v;
+    }
+    for (let i=0;i<nPix;i++) {
+      const v = view.getUint16(stripOffsets+i*2, le);
+      const n = Math.round((v-mn)/(mx-mn)*255);
+      pixData[i*4]=n; pixData[i*4+1]=n; pixData[i*4+2]=n; pixData[i*4+3]=255;
+    }
+  } else {
+    throw new Error(`Unsupported TIFF bit depth: ${bps}`);
+  }
+
+  const meta = {
+    width, height, bitsPerSample: bps,
+    xRes: tags[282] ? (r(tags[282].dataOff,4)/r(tags[282].dataOff+4,4)).toFixed(2) : null,
+    description: tags[270] ? null : null
+  };
+
+  return {image:{width, height, data:pixData}, meta};
+}
+
+function showTIFFMeta(meta) {
+  const div = document.getElementById('tiff-meta');
+  const c = document.getElementById('tiff-meta-content');
+  div.style.display = 'block';
+  c.innerHTML = `W=${meta.width}px H=${meta.height}px Bits=${meta.bitsPerSample}`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 12: EXPERIMENTAL CANVAS DISPLAY
+// ═══════════════════════════════════════════════════════════════
+
+
+function initExpCanvas() {
+  if (!expImageData) return;
+  _suppressResize = true;          // ← ADD: block ResizeObserver during init
+  document.getElementById('exp-placeholder').style.display='none';
+  const container = document.getElementById('exp-canvas-container');
+  const canvas = document.getElementById('exp-canvas');
+  const overlayC = document.getElementById('overlay-canvas');
+  const cw = container.clientWidth, ch = container.clientHeight;
+  canvas.width = expImageData.width; canvas.height = expImageData.height;
+  overlayC.width = cw; overlayC.height = ch;
+
+  const s = Math.min(cw/expImageData.width, ch/expImageData.height) * 0.95;
+  expViewTransform = {
+    scale: s,
+    tx: (cw - expImageData.width*s)/2,
+    ty: (ch - expImageData.height*s)/2,
+    _fitScale: s
+  };
+
+  if (!document.getElementById('bc_x').value) {
+    document.getElementById('bc_x').value = Math.round(expImageData.width/2);
+    document.getElementById('bc_y').value = Math.round(expImageData.height/2);
+  }
+
+  drawExpImage();
+  document.getElementById('exp-status').textContent = 'loaded';
+  document.getElementById('exp-status').className = 'badge good';
+  _suppressResize = false;         // ← ADD: re-enable after init is fully complete
+}
+
+function drawExpImage() {
+  if (!expImageData) return;
+  const canvas = document.getElementById('exp-canvas');
+  const ctx = canvas.getContext('2d');
+  const w = expImageData.width, h = expImageData.height;
+
+  // Build flipped image
+  const tmpCanvas = document.createElement('canvas');
+  tmpCanvas.width=w; tmpCanvas.height=h;
+  const tCtx = tmpCanvas.getContext('2d');
+  const imgData = new ImageData(expImageData.data.slice(), w, h);
+  tCtx.putImageData(imgData, 0, 0);
+
+  ctx.clearRect(0,0,w,h);
+  ctx.save();
+  ctx.translate(expFlipH?w:0, expFlipV?h:0);
+  ctx.scale(expFlipH?-1:1, expFlipV?-1:1);
+  ctx.drawImage(tmpCanvas,0,0);
+  ctx.restore();
+
+  applyExpTransformToDOM();
+  redrawOverlay();
+}
+
+function applyExpTransformToDOM() {
+  const canvas = document.getElementById('exp-canvas');
+  const {scale, tx, ty} = expViewTransform;
+  canvas.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
+  canvas.style.transformOrigin = '0 0';
+}
+
+function flipImage(dir) {
+  if (!expImageData) return;
+  if (dir==='h') expFlipH = !expFlipH;
+  if (dir==='v') expFlipV = !expFlipV;
+  drawExpImage();
+}
+
+// Zoom / Pan
+function expWheel(e) {
+  if (!expImageData) return;
+  e.preventDefault();
+  const container = document.getElementById('exp-canvas-container');
+  const rect = container.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const delta = e.deltaY < 0 ? 1.15 : 0.87;
+  expViewTransform.tx = mx - (mx - expViewTransform.tx)*delta;
+  expViewTransform.ty = my - (my - expViewTransform.ty)*delta;
+  expViewTransform.scale *= delta;
+  applyExpTransformToDOM();
+  redrawOverlay();
+}
+function expMouseDown(e) {
+  if (pickingBeamCentre) {
+    placeBeamCentre(e); return;
+  }
+  expDragging=true; expDragStart={x:e.clientX, y:e.clientY, tx:expViewTransform.tx, ty:expViewTransform.ty};
+}
+function expMouseMove(e) {
+  if (!expDragging) return;
+  expViewTransform.tx = expDragStart.tx + (e.clientX - expDragStart.x);
+  expViewTransform.ty = expDragStart.ty + (e.clientY - expDragStart.y);
+  applyExpTransformToDOM();
+  redrawOverlay();
+}
+function expMouseUp() { expDragging=false; }
+
+function startBeamCentrePick() {
+  pickingBeamCentre = true;
+  document.getElementById('exp-canvas-container').style.cursor = 'crosshair';
+  document.getElementById('bc-pick-btn').textContent = '← click on image…';
+  document.getElementById('bc-pick-btn').style.color = 'var(--warn)';
+}
+function resetBeamCentre() {
+  const container = document.getElementById('exp-canvas-container');
+  const rect = container.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top  + rect.height / 2;
+  const {scale, tx, ty} = expViewTransform;
+  const imgX = (centerX - rect.left - tx) / scale;
+  const imgY = (centerY - rect.top  - ty) / scale;
+
+  // Account for flips
+  const w=expImageData?expImageData.width:0, h=expImageData?expImageData.height:0;
+  const fx = expFlipH ? w - imgX : imgX;
+  const fy = expFlipV ? h - imgY : imgY;
+
+  document.getElementById('bc_x').value = Math.round(fx);
+  document.getElementById('bc_y').value = Math.round(fy);
+
+  redrawOverlay();
+}
+
+
+function placeBeamCentre(e) {
+  const container = document.getElementById('exp-canvas-container');
+  const rect = container.getBoundingClientRect();
+  const {scale, tx, ty} = expViewTransform;
+  const imgX = (e.clientX - rect.left - tx) / scale;
+  const imgY = (e.clientY - rect.top  - ty) / scale;
+
+  // Account for flips
+  const w=expImageData?expImageData.width:0, h=expImageData?expImageData.height:0;
+  const fx = expFlipH ? w - imgX : imgX;
+  const fy = expFlipV ? h - imgY : imgY;
+
+  document.getElementById('bc_x').value = Math.round(fx);
+  document.getElementById('bc_y').value = Math.round(fy);
+  pickingBeamCentre = false;
+  container.style.cursor = 'crosshair';
+  document.getElementById('bc-pick-btn').textContent = '🎯 Click to Pick';
+  document.getElementById('bc-pick-btn').style.color = '';
+  redrawOverlay();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 13: OVERLAY RENDERING (Tab 2 calculated pattern)
+// ═══════════════════════════════════════════════════════════════
+function runOverlay() {
+
+  console.log('=== runOverlay called ===');
+  console.log('expImageData:', expImageData ? `${expImageData.width}x${expImageData.height}` : 'NULL');
+  console.log('bc_x:', document.getElementById('bc_x').value);
+  console.log('bc_y:', document.getElementById('bc_y').value);
+
+  if (!expImageData) { alert('Load an experimental image first.'); return; }
+  const result = computeSimpleReflections();
+  overlaySpots = result.spots;
+  document.getElementById('exp-status').textContent = result.spots.length+' spots';
+  document.getElementById('exp-status').className='badge good';
+  document.getElementById('stat-spots').textContent = result.spots.length;
+  redrawOverlay();
+}
+
+let _overlayTooltipSpots = [];   // module-level, survives canvas size reset
+
+function redrawOverlay() {
+
+  console.log('=== redrawOverlay ===');
+  console.log('expImageData:', expImageData ? 'ok' : 'NULL ← early return here');
+  console.log('overlaySpots.length:', overlaySpots.length);
+  console.log('expViewTransform:', JSON.stringify(expViewTransform));
+  const oc = document.getElementById('overlay-canvas');
+  console.log('overlay canvas size:', oc.width, 'x', oc.height);
+  console.log('container size:', document.getElementById('exp-canvas-container').clientWidth, 'x', document.getElementById('exp-canvas-container').clientHeight);
+
+
+  if (!expImageData) return;
+  const container = document.getElementById('exp-canvas-container');
+  const overlayC  = document.getElementById('overlay-canvas');
+  const cw = container.clientWidth, ch = container.clientHeight;
+
+  // Only reset dimensions if they actually changed (resetting wipes content)
+  if (overlayC.width !== cw)  overlayC.width  = cw;
+  if (overlayC.height !== ch) overlayC.height = ch;
+
+  const ctx = overlayC.getContext('2d');
+  ctx.clearRect(0, 0, cw, ch);
+
+  // Beam centre crosshair
+  const bcX = parseFloat(document.getElementById('bc_x').value) || expImageData.width/2;
+  const bcY = parseFloat(document.getElementById('bc_y').value) || expImageData.height/2;
+  const {scale, tx, ty} = expViewTransform;
+  const w = expImageData.width, h = expImageData.height;
+
+  const fBcX = expFlipH ? w - bcX : bcX;
+  const fBcY = expFlipV ? h - bcY : bcY;
+  const screenBcX = fBcX * scale + tx;
+  const screenBcY = fBcY * scale + ty;
+
+  ctx.strokeStyle = '#ffb74d'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(screenBcX-24, screenBcY); ctx.lineTo(screenBcX+24, screenBcY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(screenBcX, screenBcY-24); ctx.lineTo(screenBcX, screenBcY+24); ctx.stroke();
+  ctx.setLineDash([]);
+  // small centre dot
+  ctx.fillStyle = '#ffb74d';
+  ctx.beginPath(); ctx.arc(screenBcX, screenBcY, 3, 0, 2*Math.PI); ctx.fill();
+
+  _overlayTooltipSpots = [];
+  if (!overlaySpots.length) return;
+
+  const expWcm    = parseFloat(document.getElementById('det_w').value) || 20;
+  const expHcm    = parseFloat(document.getElementById('det_h').value) || 20;
+  const pxPerCm_x = expImageData.width  / expWcm;
+  const pxPerCm_y = expImageData.height / expHcm;
+
+  const circR    = parseFloat(document.getElementById('circle_r').value) || 5;
+  const color    = document.getElementById('overlay_color').value;
+  const showLbls = document.getElementById('exp_show_labels').checked;
+
+  const principals = new Set();
+  for (let i = 1; i <= 3; i++) {
+    principals.add(`${i},0,0`);  principals.add(`${-i},0,0`);
+    principals.add(`0,${i},0`);  principals.add(`0,${-i},0`);
+    principals.add(`0,0,${i}`);  principals.add(`0,0,${-i}`);
+  }
+
+  for (const s of overlaySpots) {
+    // lab frame: +y_cm → right on image, +z_cm → up → minus imgY
+    let imgX = bcX + s.y_cm * pxPerCm_x;
+    let imgY = bcY - s.z_cm * pxPerCm_y;
+
+    // Account for flip (mirror about image centre)
+    if (expFlipH) imgX = w - imgX;
+    if (expFlipV) imgY = h - imgY;
+
+    // Map image pixels → screen pixels via current view transform
+    const sx = imgX * scale + tx;
+    const sy = imgY * scale + ty;
+
+    // Skip spots that are outside the visible container
+    if (sx < -circR || sx > cw+circR || sy < -circR || sy > ch+circR) continue;
+
+    const key = `${s.h},${s.k},${s.l}`;
+    const isPrincipal = principals.has(key);
+
+    ctx.beginPath();
+    ctx.arc(sx, sy, circR, 0, 2*Math.PI);
+    ctx.strokeStyle = color;
+    ctx.lineWidth   = isPrincipal ? 2 : 1;
+    ctx.globalAlpha = isPrincipal ? 1.0 : 0.75;
+    ctx.stroke();
+    if (isPrincipal) {
+      ctx.fillStyle   = color + '33';
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
+
+    if (showLbls && isPrincipal) {
+      ctx.fillStyle = color;
+      ctx.font      = '10px "JetBrains Mono", monospace';
+      ctx.fillText(`(${s.h} ${s.k} ${s.l})`, sx + circR + 3, sy - 3);
+    }
+
+    _overlayTooltipSpots.push({sx, sy, s, r: circR + 6});
+  }
+}
+
+// Overlay hover — on the container because overlay-canvas has pointer-events:none
+document.getElementById('exp-canvas-container').addEventListener('mousemove', function(e) {
+  const rect = this.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const tt = document.getElementById('exp-tooltip');
+  let found = null;
+  for (const {sx, sy, s, r} of _overlayTooltipSpots) {
+    if ((mx-sx)**2+(my-sy)**2 < r*r) { found=s; break; }
+  }
+  if (found) {
+    tt.innerHTML = `<b>(${found.h} ${found.k} ${found.l})</b><br>λ = ${found.wavelength.toFixed(4)} Å`;
+    tt.style.display = 'block';
+    tt.style.left = (mx+14)+'px';
+    tt.style.top  = (my-10)+'px';
+  } else {
+    tt.style.display = 'none';
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 14: 3D CRYSTAL VIEWER (Three.js)
+// ═══════════════════════════════════════════════════════════════
+let three = {scene:null, camera:null, renderer:null, crystalGroup:null};
+
+function initCrystal3D() {
+  const canvas = document.getElementById('crystal3d');
+  const w = canvas.parentElement.clientWidth;
+  const h = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--viewer-h'))||240;
+  canvas.width=w; canvas.height=h;
+
+  three.scene = new THREE.Scene();
+  three.scene.background = new THREE.Color(0x0a0c10);
+
+  // Camera: positioned at +x, looking toward -x (beam's-eye view)
+
+  ///////////////
+  //Perspective View
+  //three.camera = new THREE.PerspectiveCamera(45, w/h, 0.01, 100);
+
+  //////////////////////////////////
+  //Orthographic View
+  const aspect = w / h;
+  const orthoSize = 1.8;          // half-height of the view in world units; tune to taste
+  three.camera = new THREE.OrthographicCamera(
+    -orthoSize * aspect,  // left
+    orthoSize * aspect,  // right
+    orthoSize,           // top
+    -orthoSize,           // bottom
+    0.01,                 // near
+    100                   // far
+  );
+  ///////////////////////////////////
+
+
+  three.camera.position.set(4, 1.5, 0.8);
+  three.camera.up.set(0,0,1);   // z is up in lab frame
+  three.camera.lookAt(0,0,0);
+
+
+
+
+
+  three.renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+  three.renderer.setSize(w, h);
+  three.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+
+  // Lighting
+  const amb = new THREE.AmbientLight(0xffffff, 0.5);
+  three.scene.add(amb);
+  const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+  dir.position.set(3,3,5);
+  three.scene.add(dir);
+
+  // Axes labels (simple sprites)
+  three.crystalGroup = new THREE.Group();
+  three.scene.add(three.crystalGroup);
+
+  updateCrystal3D();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    three.renderer.render(three.scene, three.camera);
+  }
+  animate();
+}
+
+function updateCrystal3D() {
+  if (!three.scene) return;
+  const group = three.crystalGroup;
+  while(group.children.length>0) group.remove(group.children[0]);
+
+  const lp = getLatticeParams();
+  const rot = getRot();
+  const M = getOrientationMatrix(rot.rx, rot.ry, rot.rz);
+
+  // Lattice vectors in real space (scaled to ~1 unit)
+  // For visualisation, build direct lattice vectors
+  const ar=lp.alpha*Math.PI/180, br=lp.beta*Math.PI/180, gr=lp.gamma*Math.PI/180;
+  const scale = 1.2 / Math.max(lp.a, lp.b, lp.c);
+  const sa=Math.sin(ar), sg=Math.sin(gr), ca=Math.cos(ar), cb=Math.cos(br), cg=Math.cos(gr);
+
+  const avec = [lp.a*scale, 0, 0];
+  const bvec = [lp.b*scale*cg, lp.b*scale*sg, 0];
+  const cx = lp.c*scale*cb;
+  const cy = lp.c*scale*(ca-cb*cg)/sg;
+  const cz2 = (lp.c*scale)**2 - cx*cx - cy*cy;
+  const cvec = [cx, cy, Math.sqrt(Math.max(0,cz2))];
+
+  // Rotate by orientation matrix
+  const aR = matVec(M, avec);
+  const bR = matVec(M, bvec);
+  const cR = matVec(M, cvec);
+
+  // Draw unit cell parallelepiped edges
+  const corners = [
+    [0,0,0],
+    aR,
+    bR,
+    cR,
+    [aR[0]+bR[0], aR[1]+bR[1], aR[2]+bR[2]],
+    [aR[0]+cR[0], aR[1]+cR[1], aR[2]+cR[2]],
+    [bR[0]+cR[0], bR[1]+cR[1], bR[2]+cR[2]],
+    [aR[0]+bR[0]+cR[0], aR[1]+bR[1]+cR[1], aR[2]+bR[2]+cR[2]]
+  ];
+
+  const edges = [
+    [0,1],[0,2],[0,3],
+    [1,4],[1,5],
+    [2,4],[2,6],
+    [3,5],[3,6],
+    [4,7],[5,7],[6,7]
+  ];
+
+  const edgeMat = new THREE.LineBasicMaterial({color:0x2e3545, linewidth:1});
+  for (const [i,j] of edges) {
+    const pts = [
+      new THREE.Vector3(...corners[i]),
+      new THREE.Vector3(...corners[j])
+    ];
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    group.add(new THREE.Line(geo, edgeMat));
+  }
+
+  // Draw a, b, c vector arrows from origin
+  function makeArrow(vec, color) {
+    const origin = new THREE.Vector3(0,0,0);
+    const dir = new THREE.Vector3(...vec).normalize();
+    const len = Math.sqrt(vec[0]**2+vec[1]**2+vec[2]**2);
+    const arr = new THREE.ArrowHelper(dir, origin, len*1.3, color, len*0.25, len*0.12);
+    return arr;
+  }
+
+  group.add(makeArrow(aR, 0xef5350)); // a = red
+  group.add(makeArrow(bR, 0x69f0ae)); // b = green
+  group.add(makeArrow(cR, 0x4fc3f7)); // c = cyan/blue
+
+  // Add small sphere at origin
+  const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(0.05, 12, 12),
+    new THREE.MeshLambertMaterial({color:0xffffff, opacity:0.5, transparent:true})
+  );
+  group.add(sphere);
+
+  // Beam direction indicator (incoming beam as dashed line along -x direction visible as a dot/arrow)
+  const beamDir = new THREE.ArrowHelper(
+    new THREE.Vector3(-1,0,0), new THREE.Vector3(2.5,0,0), 2.2, 0xffb74d, 0.15, 0.08
+  );
+  group.add(beamDir);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 15: TIFF EXPORT, STATUS BAR + MISC
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * Generates a valid 16-bit Little-Endian Grayscale TIFF blob.
+ */
+function create16BitTiff(width, height, data16) {
+  const numTags = 13; // Mandatory + Format tags
+  const ifdOffset = 8 + width * height * 2;
+  const ifdSize = 2 + (numTags * 12) + 4;
+  const resOffset = ifdOffset + ifdSize;
+  const totalSize = resOffset + 16; // 16 bytes for X/Y resolution rationals
+
+  const buffer = new ArrayBuffer(totalSize);
+  const view = new DataView(buffer);
+
+  // --- 1. TIFF Header ---
+  view.setUint16(0, 0x4949, true); // "II" Little Endian
+  view.setUint16(2, 42, true);     // Magic Number
+  view.setUint32(4, ifdOffset, true);
+
+  // --- 2. Pixel Data ---
+  let p = 8;
+  for (let i = 0; i < data16.length; i++) {
+    view.setUint16(p, data16[i], true);
+    p += 2;
+  }
+
+  // --- 3. IFD (Image File Directory) ---
+  p = ifdOffset;
+  view.setUint16(p, numTags, true); p += 2;
+
+  const writeTag = (tag, type, count, val) => {
+    view.setUint16(p, tag, true);
+    view.setUint16(p + 2, type, true);
+    view.setUint32(p + 4, count, true);
+    view.setUint32(p + 8, val, true); // Offset or Value
+    p += 12;
+  };
+
+  // Tags MUST be in ascending order
+  writeTag(256, 3, 1, width);               // ImageWidth
+  writeTag(257, 3, 1, height);              // ImageLength
+  writeTag(258, 3, 1, 16);                  // BitsPerSample (16)
+  writeTag(259, 3, 1, 1);                   // Compression (None)
+  writeTag(262, 3, 1, 1);                   // Photometric (1 = Black is 0)
+  writeTag(273, 4, 1, 8);                   // StripOffsets (Data starts at index 8)
+  writeTag(277, 3, 1, 1);                   // SamplesPerPixel (1)
+  writeTag(278, 3, 1, height);              // RowsPerStrip
+  writeTag(279, 4, 1, width * height * 2);  // StripByteCounts
+  writeTag(282, 5, 1, resOffset);           // XResolution
+  writeTag(283, 5, 1, resOffset + 8);       // YResolution
+  writeTag(296, 3, 1, 2);                   // ResolutionUnit (2 = Inches)
+  writeTag(339, 3, 1, 1);                   // SampleFormat (1 = Unsigned Int)
+
+  view.setUint32(p, 0, true); // Next IFD pointer (0)
+
+  // --- 4. Resolution Values (300 DPI) ---
+  view.setUint32(resOffset, 300, true);     // X Numerator
+  view.setUint32(resOffset + 4, 1, true);   // X Denominator
+  view.setUint32(resOffset + 8, 300, true); // Y Numerator
+  view.setUint32(resOffset + 12, 1, true);  // Y Denominator
+
+  return new Blob([buffer], { type: 'image/tiff' });
+}
+
+function updateStatusBar() {
+  const rot = getRot();
+  document.getElementById('stat-rx').textContent = rot.rx;
+  document.getElementById('stat-ry').textContent = rot.ry;
+  document.getElementById('stat-rz').textContent = rot.rz;
+  const wlMin = document.getElementById('wl_min').value;
+  const wlMax = document.getElementById('wl_max').value;
+  document.getElementById('stat-wl').textContent = `${wlMin}–${wlMax}`;
+}
+
+
+
+function updateDetectorUI() {
+  const type = getDetectorType();
+  const dist = parseFloat(document.getElementById('distance').value) || 5;
+  
+  const wInput = document.getElementById('det_w');
+  const wLabel = document.getElementById('det_w_label');
+
+  if (type === 'cylinder') {
+    wInput.disabled = true;
+
+    wLabel.textContent = 'W=2πR (cm)';
+    // Calculate circumference W = 2 * PI * R
+    wInput.value = (2 * Math.PI * dist).toFixed(2);
+    wInput.readOnly = true;
+    wInput.style.opacity = '0.6';
+    
+
+  } else {
+    wInput.disabled = false;
+
+    wLabel.textContent = 'W (cm)';
+    wInput.readOnly = false;
+    wInput.style.opacity = '1';
+
+  }
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', (i===0&&name==='sim')||(i===1&&name==='exp'));
+  });
+  document.querySelectorAll('.tab-panel').forEach((p,i) => {
+    p.classList.toggle('active', (i===0&&name==='sim')||(i===1&&name==='exp'));
+  });
+  if (name==='sim' && lastSimResult) {
+    setTimeout(()=>{ renderSimulation(lastSimResult); }, 50);
+  }
+  if (name==='exp' && expImageData) {
+    setTimeout(()=>{ initExpCanvas(); }, 50);
+  }
+}
+
+// ✅ REPLACE with:
+let _resizeTimer = null;
+let _suppressResize = false;   // set true during initExpCanvas to block re-entrant resize
+
+window.addEventListener('resize', () => {
+  if (_resizeTimer) clearTimeout(_resizeTimer);
+  _resizeTimer = setTimeout(() => {
+    if (lastSimResult) renderSimulation(lastSimResult);
+    if (expImageData && !_suppressResize) {
+      const container = document.getElementById('exp-canvas-container');
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      const overlayC = document.getElementById('overlay-canvas');
+      overlayC.width  = cw;
+      overlayC.height = ch;
+      // Refit preserving zoom ratio
+      const fitScale = Math.min(cw / expImageData.width, ch / expImageData.height) * 0.95;
+      const zoomRatio = expViewTransform.scale / (expViewTransform._fitScale || fitScale);
+      const newScale  = fitScale * zoomRatio;
+      expViewTransform = {
+        scale: newScale,
+        tx: (cw - expImageData.width  * newScale) / 2,
+        ty: (ch - expImageData.height * newScale) / 2,
+        _fitScale: fitScale
+      };
+      applyExpTransformToDOM();
+      redrawOverlay();
+    }
+  }, 100);   // 100 ms debounce — avoids firing during layout thrash
+});
+
+// ═══════════════════════════════════════════════════════════════
+// SECTION 16: INIT
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  // Default atoms for initial crystal (hexagonal Fe-like example)
+  addAtomRow(0, 0, 0, 26);
+  addAtomRow(0.5, 0.5, 0.5, 26);
+document.getElementById('distance').addEventListener('input', updateDetectorUI);
+
+  updateStatusBar();
+  updateDetectorUI();
+
+  // Small delay to let layout settle before Three.js init
+  setTimeout(() => {
+    initCrystal3D();
+  }, 100);
+});
+
+
+
+
+
+
+</script>
+</body>
+</html>
