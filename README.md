@@ -20,7 +20,7 @@ A self-contained, browser-based simulator for white-beam Laue diffraction patter
 ## Files
 
 ```
-laue_V4e.html            Main application (single self-contained file)
+laue_V5e.html            Main application (single self-contained file)
 scattering_length.json   Neutron coherent scattering lengths for all elements
 README.md                This file
 ```
@@ -30,9 +30,9 @@ README.md                This file
 ---
 
 ## Quick Start
-
-1. Place `laue_V4e.html` and `scattering_length.json` in the same folder.
-2. Open `laue_V4e.html` in a modern browser (Chrome, Firefox, Edge, Safari).
+P
+1. Visit gcdengansto.github.com/laue_sim/
+2. Open `laue_V5e.html` in a modern browser (Chrome, Firefox, Edge, Safari).
 3. Select a crystal preset or enter lattice parameters and atoms manually.
 4. Set the beam wavelength range, detector geometry, and sample orientation.
 5. Click **▶ Simulate**.
